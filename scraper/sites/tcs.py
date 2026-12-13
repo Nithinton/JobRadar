@@ -1,6 +1,8 @@
 import logging
+import os
 import re
 from datetime import datetime, timezone
+from pathlib import Path
 
 from bs4 import BeautifulSoup
 from playwright.async_api import async_playwright
@@ -87,7 +89,19 @@ class TCSCareersScraper(BaseSiteScraper):
         seen_ids: set[str] = set()
 
         async with async_playwright() as p:
-            browser = await p.chromium.launch(headless=True)
+            exe_path = os.environ.get("PLAYWRIGHT_EXECUTABLE_PATH")
+            if not exe_path:
+                for cand in ("/usr/bin/google-chrome", "/usr/bin/chromium-browser", "/usr/bin/chromium"):
+                    if Path(cand).exists():
+                        exe_path = cand
+                        break
+            launch_kwargs: dict = {
+                "headless": True,
+                "args": ["--no-sandbox", "--disable-dev-shm-usage"],
+            }
+            if exe_path:
+                launch_kwargs["executable_path"] = exe_path
+            browser = await p.chromium.launch(**launch_kwargs)
             context = await browser.new_context(
                 user_agent=(
                     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "

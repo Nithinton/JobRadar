@@ -1,5 +1,7 @@
 import logging
+import os
 from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from bs4 import BeautifulSoup
@@ -39,7 +41,19 @@ class IBMCareersScraper(BaseSiteScraper):
     async def _get_browser(self) -> Browser:
         if self._browser is None:
             self._playwright = await async_playwright().start()
-            self._browser = await self._playwright.chromium.launch(headless=True)
+            exe_path = os.environ.get("PLAYWRIGHT_EXECUTABLE_PATH")
+            if not exe_path:
+                for cand in ("/usr/bin/google-chrome", "/usr/bin/chromium-browser", "/usr/bin/chromium"):
+                    if Path(cand).exists():
+                        exe_path = cand
+                        break
+            launch_kwargs: dict = {
+                "headless": True,
+                "args": ["--no-sandbox", "--disable-dev-shm-usage"],
+            }
+            if exe_path:
+                launch_kwargs["executable_path"] = exe_path
+            self._browser = await self._playwright.chromium.launch(**launch_kwargs)
         return self._browser
 
     @staticmethod
